@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Detector monitor</title>
+  <style>
+    body { font-family: sans-serif; max-width: 900px; margin: 24px auto; padding: 0 16px; }
+    section { margin: 28px 0; }
+    h2 { margin-bottom: 4px; }
+    p { color: #444; }
+    svg { width: 100%; max-width: 760px; display: block; }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { border: 1px solid #bbb; padding: 7px; text-align: left; }
+  </style>
+</head>
+<body>
+  <h1>Clone detector monitor</h1>
+  <p>SOURCEDIR: <span id="sourceDir">—</span><br>
+     CHUNKSIZE: <span id="chunkSize">—</span></p>
+  <p id="run">Loading latest run…</p>
+  <button id="refresh">Refresh</button>
+  <span id="status" role="status"></span>
+  <main>
+    <section><h2>File storage</h2><p>Stored files during file storage.</p><div id="fileStorage"></div></section>
+    <section><h2>Chunking</h2><p>Stored chunks during chunking.</p><div id="chunking"></div></section>
+    <section><h2>Candidate identification</h2><p>Candidate count. Aggegration publishes at completion.</p><div id="candidateIdentification"></div></section>
+    <section><h2>Clone expansion</h2><p>Stored clones during expansion.</p><div id="cloneExpansion"></div></section>
+    <section>
+      <h2>Processing summary</h2>
+      <table>
+        <thead><tr><th>Processing step</th><th>Database collection (unit)</th><th># items</th><th>Time (mm:ss)</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </section>
+  </main>
+  <script>
+    const ns = "http://www.w3.org/2000/svg";
+    function timeLabel(seconds) {
+      const total = Math.round(seconds);
+      return String(Math.floor(total / 60)).padStart(2, "0") + ":" + String(total % 60).padStart(2, "0");
+    }
+    function element(tag, attributes, text) {
+      const el = document.createElementNS(ns, tag);
+      for (const [key, value] of Object.entries(attributes)) el.setAttribute(key, value);
+      if (text !== undefined) el.textContent = text;
+      return el;
+    }
+    function chart(id, points) {
+      const root = document.getElementById(id);
+      root.replaceChildren();
+      if (!points.length) { root.textContent = "No samples yet."; return; }
+      const left = 75, right = 720, top = 15, bottom = 175;
+      const maxX = Math.max(1, ...points.map(p => p.seconds));
+      const maxY = Math.max(1, ...points.map(p => p.count));
+      const x = n => left + n / maxX * (right - left);
+      const y = n => bottom - n / maxY * (bottom - top);
+      const svg = element("svg", {viewBox: "0 0 750 220", role: "img", "aria-label": id + " count over time"});
+      for (let i = 0; i <= 4; i++) {
+        const n = maxY * i / 4;
+        svg.append(element("line", {x1: left, x2: right, y1: y(n), y2: y(n), stroke: "#ddd"}));
+        svg.append(element("text", {x: left-6, y: y(n)+4, "text-anchor": "end", "font-size": 12}, Math.round(n).toLocaleString()));
+        const t = maxX * i / 4;
+        svg.append(element("text", {x: x(t), y: bottom+17, "text-anchor": "middle", "font-size": 12}, timeLabel(t)));
+      }
+      svg.append(element("text", {x: (left+right)/2, y: 215, "text-anchor": "middle", "font-size": 12}, "Time since stage start (mm:ss)"));
+      svg.append(element("polyline", {points: points.map(p => x(p.seconds)+","+y(p.count)).join(" "),
+        fill: "none", stroke: "steelblue", "stroke-width": 2}));
+      for (const p of points) {
+        const dot = element("circle", {cx: x(p.seconds), cy: y(p.count), r: 3, fill: "steelblue"});
+        dot.append(element("title", {}, p.count.toLocaleString() + " at " + p.seconds.toFixed(1) + " s (" + p.source + ")"));
+        svg.append(dot);
+      }
+      root.append(svg);
+    }
+    async function refresh() {
+      const status = document.getElementById("status");
+      try {
+        const response = await fetch("/data");
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        const data = await response.json();
+        document.getElementById("sourceDir").textContent = data.sourceDir;
+        document.getElementById("chunkSize").textContent = data.chunkSize;
+        document.getElementById("run").textContent = data.runId ? "Run: " + data.runId : "No runs found.";
+        for (const id of ["fileStorage", "chunking", "candidateIdentification", "cloneExpansion"])
+          chart(id, data.charts[id] || []);
+        const rows = document.getElementById("rows");
+        rows.replaceChildren();
+        for (const row of data.rows) {
+          const tr = document.createElement("tr");
+          for (const value of [row.stage, row.unit || "—", row.items == null ? "—" : row.items.toLocaleString(), row.time]) {
+            const td = document.createElement("td");
+            td.textContent = value;
+            tr.append(td);
+          }
+          rows.append(tr);
+        }
+        status.textContent = " Updated " + new Date().toLocaleTimeString();
+      } catch (error) { status.textContent = " Refresh failed: " + error.message; }
+    }
+    document.getElementById("refresh").onclick = refresh;
+    refresh();
+    setInterval(refresh, 30000);
+  </script>
+</body>
+</html>

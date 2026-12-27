@@ -1,0 +1,68 @@
+# Docker Compose for All-At-Once Code Clone Detection
+
+services:
+  clone-detector:
+    image: cljdetector
+    build:
+      context: ./Containers/cljdetector
+    command: clear 
+    ports:
+      - 8080:3000
+    volumes:
+      - ./Containers/cljdetector:/usr/src/app
+      - qc-volume:/QualitasCorpus
+    environment:
+      DBHOST: dbstorage
+      SOURCEDIRtest: "/usr/src/app/test/data"
+      SOURCEDIR: &source-dir "/QualitasCorpus/QualitasCorpus-20130901r/Systems/netbeans"
+      SOURCEDIRqualitus: "/QualitasCorpus"
+      CHUNKSIZE: &chunk-size "20"
+
+  monitor-tool:
+    image: monitor-tool
+    build:
+      context: ./Containers/MonitorTool
+    depends_on:
+      - dbstorage
+    environment:
+      MONGO_URI: "mongodb://dbstorage:27017"
+      MONGO_DB: "cloneDetector"
+      SOURCEDIR: *source-dir
+      CHUNKSIZE: *chunk-size
+      COUNT_SECONDS: "60"
+      POLL_SECONDS: "2"
+
+  monitor-web:
+    image: monitor-tool
+    build:
+      context: ./Containers/MonitorTool
+    command: python webapp.py
+    depends_on:
+      - dbstorage
+    ports:
+      - "127.0.0.1:8081:8000"
+    environment:
+      MONGO_URI: "mongodb://dbstorage:27017"
+      MONGO_DB: "cloneDetector"
+      WEB_PORT: "8000"
+      SOURCEDIR: *source-dir
+      CHUNKSIZE: *chunk-size
+
+  dbstorage:
+    image: mongo
+    restart: always
+    command: --quiet --syslog
+    ports:
+      - 27017:27017
+    expose:
+      - "27017"
+    volumes:
+      - dbstorage:/data/db
+      - dbconfig:/data/configdb
+    
+volumes:
+  dbstorage:
+  dbconfig:
+  qc-volume:
+    external: true
+    
