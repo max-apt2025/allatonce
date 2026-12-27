@@ -32,7 +32,7 @@ Both graphs show zero candidates for most of the processing time, but a sharp in
 
 ## 2c: Is the time to expand clone candidates constant or does it vary with the number of already expanded clones or the number of remaining candidates? Please explain with the help of the implemented algorithm why this is an expected result (or why it is not expected).
 
-**Answer:** For two runs the clone expansion time varies, the lines are linear with time in the initial phase, with a small bump at the end. To gain more insight I ran netbeans with CHUNKSIZE=10 (netbeans10.pdf). This is to gain more understanding at grain during the expansion, from this run it is evident that clones are stored faster at the end of the expansion, suggesting that more clones are stored per second during the later stages.
+**Answer:** For two runs the clone expansion time varies, the lines are linear with time in the initial phase, with a small bump at the end. To gain more insight I ran netbeans with `CHUNKSIZE=10` [netbeans10](https://github.com/max-apt2025/allatonce/blob/main/netbeans10.pdf). This is to gain more understanding at grain during the expansion, from this run it is evident that clones are stored faster at the end of the expansion, suggesting that more clones are stored per second during the later stages.
 
 This is because the candidate collection generally becomes smaller, searching through fewer candidates allowing the expansion to become faster.
 
@@ -62,6 +62,6 @@ The log length depends on the `COUNT_SECONDS`, for this run it is set to 60 seco
 
 Please upload your code for the modified cljDetector and your MonitorTool (zip the whole folders with the Containers. Please remember to also include the yaml-file used to start your application). Please highlight any modifications you have made in cljDetector to make it easier for us to review your submission.
 
-Answer: Container packages are attached, available in git 
+Answer: Container packages are attached, available in git [allatonce](https://github.com/max-apt2025/allatonce.git)
 
 Modifications to cljdetector and implementation of monitortool explanation given in the video.
