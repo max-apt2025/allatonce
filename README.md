@@ -1,25 +1,25 @@
-# All-at-once clone detector
+# All-at-once clone detector monitortool
 
-This container run  all at once clone detector over Java files in the Qualitas Corpus. MongoDB stores source files, hashed chunks, candidate groups and expanded clones. A Python monitor records collection counts and displays detector status. A small local web app reads those records. The original clone detector and Qualitas Corpus are found in Mikael's [BigDataAnalytics repository](https://github.com/mickesv/BigDataAnalytics.git). Credit to Mikael for the original implementation and course material. This project adds status logging, monitoring and a web view.
+Package of all at once clone detector with Monitor tool for database performance and storage metricss. MongoDB stores source files, hashed chunks, candidate groups and expanded clones. A Python monitor tool records collection counts and displays detector status. A small local web app reads those records. The original clone detector and Qualitas Corpus are found in Mikael's [BigDataAnalytics repository](https://github.com/mickesv/BigDataAnalytics.git). Credit to Mikael for the original implementation and course material. This project adds status logging, monitoring and a web view.
 
 ## Project layout
 
 | Path | Purpose |
 |---|---|
 | `Containers/cljdetector/src/cljdetector/core.clj` | Runs detector stages and emits status events |
-| `Containers/cljdetector/src/cljdetector/storage/storage.clj` | MongoDB operations and status inserts |
+| `Containers/cljdetector/src/cljdetector/storage/storage.clj` | MongoDB collections and status inserts |
 | `Containers/cljdetector/src/cljdetector/process/` | File preprocessing, chunking and clone expansion |
 | `Containers/MonitorTool/monitor.py` | Polls status and stores count samples |
-| `Containers/MonitorTool/webapp.py` | Read-only HTTP view of the latest run |
+| `Containers/MonitorTool/webapp.py` | Read-only HTTP view of the latest run metrics |
 | `Containers/MonitorTool/web/index.html` | HTML rendering and summary table |
 | `Containers/MonitorTool/visualize.py` | Timestamp and stage-summary helpers for the web view |
 | `Containers/MonitorTool/context.py` | Reads the configured source directory and chunk size |
 
 ## changes to the cljdetector
 
-`core.clj` now records stage messages through `status-println` and `ts-println`. And prints to the terminal and calls `storage/addUpdate!` with a UTC timestamp, run ID, message, stage and event. 
+In order to start moitoring some changes have to be made to the clone detector. `core.clj` records stage messages through `status-println` and `ts-println`. And prints to the terminal and calls `storage/addUpdate!` with a UTC timestamp, run ID, message, stage and event. 
 
-`storage.clj` adds `addUpdate!`, which inserts the document into `cloneDetector.statusUpdates`.
+`storage.clj` adds `addUpdate!` collection , which inserts the document into `cloneDetector.statusUpdates`.
 
 ## MonitorTool architecture
 
@@ -66,46 +66,46 @@ Example
 Example
 
 ```javascript
-{
-  _id: ObjectId("..."),
-  runId: "123456",
-  timestamp: ISODate("2026-12-25T13:05:03Z"),
-  stage: "chunking",
-  counts: { files: 22634, chunks: 512400, candidates: 0, clones: 0 },
-  intervalMs: 30080.8,
-  countDurationMs: 120
-}
+  {
+    _id: ObjectId('6b2fe67b04362d90f3d63053'),
+    runId: '37676b40-b439-4832-a962-c67d6da5d2b4',
+    stage: 'chunking',
+    counts: { files: 72674, chunks: 393700, candidates: 0, clones: 0 },
+    timestamp: ISODate('2026-12-26T16:08:27.517Z'),
+    intervalMs: 60118.62617249972,
+    countDurationMs: 40.60112499973911
+  }
 ```
 
 | Field | Description |
 |---|---|
 | `_id` | MongoDB document identifier |
 | `runId` | Latest logged run ID when the sample is recorded |
-| `timestamp` | UTC sample recording time |
 | `stage` | Latest logged stage after counting |
 | `counts.files` | Number of stored file documents |
 | `counts.chunks` | Number of stored chunk documents |
 | `counts.candidates` | Current number of candidate groups |
 | `counts.clones` | Number of stored expanded clone groups |
+| `timestamp` | UTC sample recording time |
 | `intervalMs` | Actual elapsed time between sample midpoints in milliseconds |
 | `countDurationMs` | Time spent obtaining the collection counts |
 
-These are raw counts. The counts are read sequentially and can change during a sample. Stage and run ID reflect the latest status event, so a sample near a boundary may cover more than one stage.
-
 ## MonitorTool configuration
 
-Configure these environment variables on `monitor-tool` in `all-at-once.yaml`.
+ environment variables on `monitor-tool` in `all-at-once.yaml`.
 
 | Variable | Compose value | Description |
 |---|---|---|
 | `POLL_SECONDS` | `2` | Delay between polling loops for status updates |
 | `COUNT_SECONDS` | `60` | Delay after a successful count sample |
-| `MONGO_URI` | `mongodb://dbstorage:27017` | MongoDB connection URI |
+| `MONGO_URI` | `mongodb://dbstorage:27017` | default MongoDB connection URI |
 | `MONGO_DB` | `cloneDetector` | Database name |
 
 The detector's `SOURCEDIR` and `CHUNKSIZE` are shared with the monitoring services through YAML . They are displayed as configuration context.
 
 ## Run locally
+
+run corpusgetter image here [BigDataAnalytics repository](https://github.com/mickesv/BigDataAnalytics.git) and mount it on `qc-volume`
 
 The default source is `/QualitasCorpus/QualitasCorpus-20130901r/Systems` with `CHUNKSIZE=20` .
 
@@ -127,8 +127,3 @@ To view existing results without starting the detector
 docker compose -f all-at-once.yaml up --build -d dbstorage monitor-web
 ```
 
-## Reading the results
-
-Use the stage boundaries to estimate stage duration. For two samples within the same stage, subtract the earlier count from the later count and divide by elapsed seconds to estimate throughput. Divide elapsed milliseconds by a positive count increase to estimate milliseconds per stored unit. These are interval estimates that include database overhead.
-
-Candidate identification uses an aggregation with `$out`, so candidate counts do not measure its internal progress. During expansion, one clone can consume several candidates. Individual operation timings and CPU usage are not recorded by the current monitor.
