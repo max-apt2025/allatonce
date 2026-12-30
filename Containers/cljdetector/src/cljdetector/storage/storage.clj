@@ -10,7 +10,7 @@
 (def hostname (or (System/getenv "DBHOST") DEFAULT-DBHOST))
 (def collnames ["files"  "chunks" "candidates" "clones"])
 
-;; Status monitoring: persist event metadata for the separate monitor. ;;
+;; Status monitoring: persist event metadata for the separate monitor ;;
 (defn addUpdate! [update]
   (let [conn (mg/connect {:host hostname})]
     (try

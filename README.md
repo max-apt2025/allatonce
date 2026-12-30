@@ -1,8 +1,8 @@
-# All-at-once clone detector monitortool
+# all-at-once clone detector monitortool
 
 Package of all at once clone detector with Monitor tool for database performance and storage metricss. MongoDB stores source files, hashed chunks, candidate groups and expanded clones. A Python monitor tool records collection counts and displays detector status. A small local web app reads those records. The original clone detector and Qualitas Corpus are found in Mikael's [BigDataAnalytics repository](https://github.com/mickesv/BigDataAnalytics.git). Credit to Mikael for the original implementation and course material. This project adds status logging, monitoring and a web view.
 
-## Project layout
+## container layout
 
 | Path | Purpose |
 |---|---|
@@ -21,7 +21,7 @@ In order to start moitoring some changes have to be made to the clone detector. 
 
 `storage.clj` adds `addUpdate!` collection , which inserts the document into `cloneDetector.statusUpdates`.
 
-## MonitorTool architecture
+## monitortool architecture
 
 ```text
 clone-detector  ── writes files, chunks, candidates, clones ──┐
@@ -32,12 +32,29 @@ monitor-tool   ── reads status and counts ───────────�
 monitor-web    ── reads status and samples ───────────────────┘
                 ── serves local HTML and charts
 ```
+## execution flow
+```text
+Start
+  ↓
+Connect to MongoDB
+  ↓
+Read statusUpdates
+  ↓
+Check sampling interval
+  ↓
+Count collections when due
+  ↓
+Store performanceMetrics
+  ↓
+Wait and repeat
+```
 
 MonitorTool uses PyMongo for it's inbuilt mono libraries. It prints new status messages and periodically counts the four collections. MonitorWeb uses the same Python image with a different command. It reads stored data and refreshes the page every 30 seconds. Both services connect to `dbstorage` on the Compose network.
 
-## MongoDB collections
+## mongoDB collections
 
 ### `statusUpdates`
+Records when processing stages start and finish. Track detector events and messages. Record final collection count and run summary.
 
 Example
 
@@ -62,6 +79,7 @@ Example
 | `event` | Event type, such as `stage_started`, `stage_completed`, `progress` or `run_completed` |
 
 ### `performanceMetrics`
+periodically record counts of files, chunks, candidates and clones. Measuring processing over time. Provide data for monitoring and progress estimates.
 
 Example
 
@@ -90,7 +108,7 @@ Example
 | `intervalMs` | Actual elapsed time between sample midpoints in milliseconds |
 | `countDurationMs` | Time spent obtaining the collection counts |
 
-## MonitorTool configuration
+## monitortool configuration
 
  environment variables on `monitor-tool` in `all-at-once.yaml`.
 
@@ -103,7 +121,7 @@ Example
 
 The detector's `SOURCEDIR` and `CHUNKSIZE` are shared with the monitoring services through YAML . They are displayed as configuration context.
 
-## Run locally
+## execute locally
 
 run corpusgetter image here [BigDataAnalytics repository](https://github.com/mickesv/BigDataAnalytics.git) and mount it on `qc-volume`
 
